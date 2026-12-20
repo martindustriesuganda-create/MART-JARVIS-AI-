@@ -14,8 +14,16 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout repository
+      - name: Checkout latest main branch
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+
+      - name: Show checked out commit
+        run: |
+          git branch --show-current
+          git log -1 --oneline
 
       - name: Install system dependencies
         run: |
@@ -23,22 +31,27 @@ jobs:
           sudo apt-get install -y \
             git zip unzip \
             openjdk-17-jdk \
-            python3 python3-pip python3-venv \
             build-essential \
             autoconf automake libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             cmake libffi-dev libssl-dev \
             ccache libltdl-dev
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11.13'
+          cache: pip
 
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install buildozer==1.6.0 Cython==0.29.37
+
+      - name: Check application files
+        run: |
+          ls -la
+          test -f main.py
 
       - name: Create Buildozer configuration
         run: |
@@ -47,22 +60,16 @@ jobs:
           title = MART JARVIS AI
           package.name = martjarvisai
           package.domain = org.martindustries
-
           source.dir = .
           source.include_exts = py,kv,png,jpg,json,atlas,mp3,wav,ttf
-
           version = 1.0
           requirements = python3==3.11.13,kivy,requests,plyer
-
           orientation = portrait
           fullscreen = 0
-
           android.api = 35
           android.minapi = 23
           android.accept_sdk_license = True
-
           android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
-
           p4a.branch = develop
 
           [buildozer]
@@ -70,7 +77,7 @@ jobs:
           warn_on_root = 1
           EOF
 
-      - name: Build MART JARVIS AI APK
+      - name: Build Android APK
         run: |
           buildozer -v android debug
 
