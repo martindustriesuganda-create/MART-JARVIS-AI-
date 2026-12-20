@@ -14,36 +14,33 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Download MART JARVIS AI files
-        uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Check project files
-        run: |
-          ls -la
-          test -f main.py
-          test -f jjarvis.py
-          test -f calculator.py
-
-      - name: Install system requirements
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip \
             openjdk-17-jdk \
             python3 python3-pip python3-venv \
+            build-essential \
             autoconf automake libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             cmake libffi-dev libssl-dev \
-            build-essential ccache libltdl-dev
+            ccache libltdl-dev
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.13'
 
       - name: Install Buildozer
         run: |
-          python3 -m venv build-venv
-          source build-venv/bin/activate
-          pip install --upgrade pip setuptools wheel
-          pip install buildozer==1.6.0 Cython==0.29.37
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install buildozer==1.6.0 Cython==0.29.37
 
-      - name: Generate Buildozer configuration
+      - name: Create Buildozer configuration
         run: |
           cat > buildozer.spec <<'EOF'
           [app]
@@ -67,7 +64,6 @@ jobs:
           android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
 
           p4a.branch = develop
-          p4a.commit = 3762c88c56e3443efb8eba2a02a2604b680240fd
 
           [buildozer]
           log_level = 2
@@ -76,14 +72,12 @@ jobs:
 
       - name: Build MART JARVIS AI APK
         run: |
-          source build-venv/bin/activate
-          buildozer android clean
           buildozer -v android debug
 
-      - name: Upload MART JARVIS AI APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MART-JARVIS-AI-APK
           path: bin/*.apk
           if-no-files-found: error
-
+          retention-days: 14
