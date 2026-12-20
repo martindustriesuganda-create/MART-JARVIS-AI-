@@ -14,16 +14,20 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout latest main branch
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
-          fetch-depth: 0
-
-      - name: Show checked out commit
+      - name: Download project ZIP
         run: |
-          git branch --show-current
-          git log -1 --oneline
+          sudo apt-get update
+          sudo apt-get install -y curl unzip
+          mkdir project
+          curl --fail --location --retry 3 \
+            "https://github.com/${GITHUB_REPOSITORY}/archive/refs/heads/main.zip" \
+            -o source.zip
+          unzip -q source.zip -d project
+          SOURCE_DIR="$(find project -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          cp -a "$SOURCE_DIR"/. .
+          echo "Project downloaded successfully"
+          ls -la
+          test -f main.py
 
       - name: Install system dependencies
         run: |
@@ -47,11 +51,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install buildozer==1.6.0 Cython==0.29.37
-
-      - name: Check application files
-        run: |
-          ls -la
-          test -f main.py
 
       - name: Create Buildozer configuration
         run: |
