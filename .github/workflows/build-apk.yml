@@ -1,4 +1,3 @@
-
 name: MART JARVIS AI APK Builder
 
 on:
@@ -57,20 +56,21 @@ jobs:
 
           path = Path(android.__file__)
           source = path.read_text()
+          lines = source.splitlines()
 
-          old = """            version = package_name.split(';')[1]
-                      build_tools_versions.append(parse(version))"""
-
-          new = """            version = package_name.split(';')[1]
-                      if any(tag in version.lower() for tag in ('rc', 'beta', 'alpha')):
-                          continue
-                      build_tools_versions.append(parse(version))"""
-
-          if old not in source:
-              raise SystemExit("Could not locate the Buildozer version-selection code.")
-
-          path.write_text(source.replace(old, new, 1))
-          print("Preview build-tools filter installed.")
+          for i, line in enumerate(lines):
+              if "build_tools_versions.append(parse(version))" in line:
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i:i+1] = [
+                      indent + "if any(tag in version.lower() for tag in ('rc', 'beta', 'alpha')):",
+                      indent + "    continue",
+                      line
+                  ]
+                  path.write_text("\n".join(lines) + "\n")
+                  print("Preview build-tools filter installed.")
+                  break
+          else:
+              raise SystemExit("Could not find Buildozer build-tools selection code.")
           PY
 
       - name: Generate Buildozer configuration
@@ -107,3 +107,4 @@ jobs:
           name: MART-JARVIS-AI-APK
           path: bin/*.apk
           if-no-files-found: error
+
