@@ -15,11 +15,14 @@ jobs:
 
     steps:
       - name: Download project ZIP
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo apt-get update
           sudo apt-get install -y curl unzip
           mkdir project
           curl --fail --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
             "https://github.com/${GITHUB_REPOSITORY}/archive/refs/heads/main.zip" \
             -o source.zip
           unzip -q source.zip -d project
@@ -45,7 +48,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11.13'
-          cache: pip
 
       - name: Install Buildozer
         run: |
