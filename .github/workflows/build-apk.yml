@@ -1,4 +1,3 @@
-
 name: MART JARVIS AI APK Builder
 
 on:
@@ -21,7 +20,20 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Install all system requirements
+      - name: Show project files
+        run: |
+          echo "Checking downloaded project..."
+          pwd
+          ls -la
+
+      - name: Check project files
+        run: |
+          test -f main.py
+          test -f jjarvis.py
+          test -f calculator.py
+          echo "All three Python files found."
+
+      - name: Install system requirements
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -46,19 +58,12 @@ jobs:
             ccache \
             libltdl-dev
 
-      - name: Set up Python build environment
+      - name: Prepare Python build environment
         run: |
           python3 -m venv build-venv
           source build-venv/bin/activate
           pip install --upgrade pip setuptools wheel
           pip install buildozer==1.6.0 Cython==0.29.37
-
-      - name: Check project files
-        run: |
-          test -f main.py
-          test -f JJarvis.py
-          test -f calculator.py
-          echo "All three Python files found."
 
       - name: Generate Buildozer configuration
         run: |
@@ -68,9 +73,9 @@ jobs:
           package.name = martjarvisai
           package.domain = org.martindustries
           source.dir = .
-          source.include_exts = py,kv,png,jpg,json,atlas,mp3,wav
+          source.include_exts = py,kv,png,jpg,json,atlas,mp3,wav,ttf
           version = 1.0
-          requirements = python3,kivy,requests
+          requirements = python3,kivy,requests,plyer
           orientation = portrait
           fullscreen = 0
           android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
