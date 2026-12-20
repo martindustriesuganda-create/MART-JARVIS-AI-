@@ -1,3 +1,4 @@
+
 name: MART JARVIS AI APK Builder
 
 on:
@@ -14,13 +15,13 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Get project files
+      - name: Download MART JARVIS AI files
         uses: actions/checkout@v4
         with:
-          ref: refs/heads/main
-          fetch-depth: 0
+          fetch-depth: 1
+          persist-credentials: false
 
-      - name: Install system dependencies
+      - name: Install system requirements
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -28,18 +29,17 @@ jobs:
             python3-pip python3-venv \
             autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev \
-            libncursesw5-dev libtinfo6 \
-            cmake libffi-dev libssl-dev \
-            build-essential
+            libncursesw5-dev cmake \
+            libffi-dev libssl-dev build-essential
 
-      - name: Install Buildozer
+      - name: Set up Python build environment
         run: |
           python3 -m venv build-venv
           source build-venv/bin/activate
           pip install --upgrade pip setuptools wheel
-          pip install buildozer Cython==0.29.37
+          pip install buildozer==1.6.0 Cython==0.29.37
 
-      - name: Create Android configuration
+      - name: Generate Buildozer configuration
         run: |
           cat > buildozer.spec <<'EOF'
           [app]
@@ -52,13 +52,14 @@ jobs:
           requirements = python3,kivy,requests
           orientation = portrait
           fullscreen = 0
+          android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
 
           [buildozer]
           log_level = 2
           warn_on_root = 1
           EOF
 
-      - name: Build Android APK
+      - name: Build MART JARVIS AI APK
         run: |
           source build-venv/bin/activate
           buildozer -v android debug
