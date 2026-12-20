@@ -1,3 +1,4 @@
+
 name: MART JARVIS AI APK Builder
 
 on:
@@ -20,50 +21,57 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Show project files
-        run: |
-          echo "Checking downloaded project..."
-          pwd
-          ls -la
-
       - name: Check project files
         run: |
+          ls -la
           test -f main.py
           test -f jjarvis.py
           test -f calculator.py
-          echo "All three Python files found."
+          echo "All project files found."
 
       - name: Install system requirements
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git \
-            zip \
-            unzip \
+            git zip unzip \
             openjdk-17-jdk \
-            python3 \
-            python3-pip \
-            python3-venv \
-            autoconf \
-            automake \
-            libtool \
-            pkg-config \
-            zlib1g-dev \
-            libncurses5-dev \
-            libncursesw5-dev \
-            cmake \
-            libffi-dev \
-            libssl-dev \
-            build-essential \
-            ccache \
-            libltdl-dev
+            python3 python3-pip python3-venv \
+            autoconf automake libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            cmake libffi-dev libssl-dev \
+            build-essential ccache libltdl-dev
 
-      - name: Prepare Python build environment
+      - name: Install Buildozer
         run: |
           python3 -m venv build-venv
           source build-venv/bin/activate
           pip install --upgrade pip setuptools wheel
           pip install buildozer==1.6.0 Cython==0.29.37
+
+      - name: Skip preview Android build tools
+        run: |
+          source build-venv/bin/activate
+          python - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android
+
+          path = Path(android.__file__)
+          source = path.read_text()
+
+          old = """            version = package_name.split(';')[1]
+                      build_tools_versions.append(parse(version))"""
+
+          new = """            version = package_name.split(';')[1]
+                      if any(tag in version.lower() for tag in ('rc', 'beta', 'alpha')):
+                          continue
+                      build_tools_versions.append(parse(version))"""
+
+          if old not in source:
+              raise SystemExit("Could not locate the Buildozer version-selection code.")
+
+          path.write_text(source.replace(old, new, 1))
+          print("Preview build-tools filter installed.")
+          PY
 
       - name: Generate Buildozer configuration
         run: |
@@ -78,6 +86,9 @@ jobs:
           requirements = python3,kivy,requests,plyer
           orientation = portrait
           fullscreen = 0
+          android.api = 35
+          android.minapi = 23
+          android.accept_sdk_license = True
           android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
 
           [buildozer]
