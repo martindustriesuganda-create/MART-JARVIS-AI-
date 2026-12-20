@@ -21,16 +21,30 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Install system requirements
+      - name: Install all system requirements
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk \
-            python3-pip python3-venv \
-            autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev \
-            libncursesw5-dev cmake \
-            libffi-dev libssl-dev build-essential
+            git \
+            zip \
+            unzip \
+            openjdk-17-jdk \
+            python3 \
+            python3-pip \
+            python3-venv \
+            autoconf \
+            automake \
+            libtool \
+            pkg-config \
+            zlib1g-dev \
+            libncurses5-dev \
+            libncursesw5-dev \
+            cmake \
+            libffi-dev \
+            libssl-dev \
+            build-essential \
+            ccache \
+            libltdl-dev
 
       - name: Set up Python build environment
         run: |
@@ -38,6 +52,13 @@ jobs:
           source build-venv/bin/activate
           pip install --upgrade pip setuptools wheel
           pip install buildozer==1.6.0 Cython==0.29.37
+
+      - name: Check project files
+        run: |
+          test -f main.py
+          test -f JJarvis.py
+          test -f calculator.py
+          echo "All three Python files found."
 
       - name: Generate Buildozer configuration
         run: |
@@ -64,7 +85,7 @@ jobs:
           source build-venv/bin/activate
           buildozer -v android debug
 
-      - name: Upload APK
+      - name: Upload MART JARVIS AI APK
         uses: actions/upload-artifact@v4
         with:
           name: MART-JARVIS-AI-APK
