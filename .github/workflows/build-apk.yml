@@ -3,85 +3,105 @@ name: MART JARVIS AI APK Builder
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [main, master]
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout MART JARVIS AI
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-          persist-credentials: false
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Install Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.13.13'
-
-      - name: Install Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Verify build environment
-        run: |
-          python --version
-          java -version
-          git --version
-          test -f main.py
-          test -f buildozer.spec
-          echo "Project files verified."
-
-      - name: Install Linux dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip \
-            autoconf automake autopoint gettext \
-            libtool pkg-config \
-            zlib1g-dev libncurses5-dev \
-            libncursesw5-dev libtinfo6 \
-            cmake libffi-dev libssl-dev \
-            build-essential ccache libltdl-dev
+            openjdk-17-jdk python3-pip python3-venv \
+            git zip unzip autoconf automake libtool \
+            pkg-config zlib1g-dev libncurses5-dev \
+            libncursesw5-dev cmake libffi-dev libssl-dev
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Install Buildozer
         run: |
           python -m venv build-venv
           source build-venv/bin/activate
+          pip install --upgrade pip
+          pip install buildozer==1.6.0 Cython==0.29.37
 
-          python -m pip install --upgrade pip setuptools wheel
-          pip install buildozer==1.6.0
-          pip install Cython==0.29.37
-
-      - name: Verify Python versions
+      - name: Install Android SDK
         run: |
-          python - <<'PY'
-          import sys
-          assert sys.version_info[:3] == (3, 13, 13), sys.version
-          print("Build Python version is correct.")
-          PY
+          set -e
 
-      - name: Build MART JARVIS AI
-        env:
-          PYTHONFORANDROID_PREREQUISITES_INSTALL_INTERACTIVE: '0'
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O tools.zip
+          mkdir sdk-temp
+          unzip -q tools.zip -d sdk-temp
+          mv sdk-temp/cmdline-tools "$SDK/cmdline-tools/latest"
+
+          mkdir -p "$SDK/tools/bin"
+          ln -sf "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"
+
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses
+
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+          test -x "$SDK/build-tools/35.0.0/aidl"
+          "$SDK/build-tools/35.0.0/aidl" || test $? -eq 1
+
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      - name: Create Buildozer spec
+        run: |
+          cat > buildozer.spec <<'EOF'
+          [app]
+          title = MART JARVIS AI
+          package.name = ai
+          package.domain = javax
+          source.dir = .
+          source.include_exts = py,png,jpg,kv,atlas,json,txt
+          version = 1.0.0
+          requirements = python3,kivy,requests,plyer
+          orientation = portrait
+          fullscreen = 0
+          android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
+          android.api = 35
+          android.minapi = 23
+          android.ndk = 25b
+          android.sdk_path = /home/runner/.buildozer/android/platform/android-sdk
+          android.ndk_path = /home/runner/.buildozer/android/platform/android-ndk-r25b
+          android.skip_update = True
+          android.accept_sdk_license = True
+          android.archs = arm64-v8a
+
+          [buildozer]
+          log_level = 2
+          warn_on_root = 1
+          EOF
+
+      - name: Build APK
         run: |
           source build-venv/bin/activate
           buildozer -v android debug
 
-      - name: Upload MART JARVIS AI APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MART-JARVIS-AI-APK
           path: bin/*.apk
           if-no-files-found: error
-          retention-days: 14
-
