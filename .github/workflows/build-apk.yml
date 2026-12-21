@@ -14,78 +14,99 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Download project ZIP
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download MART JARVIS AI files
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check project files
         run: |
-          sudo apt-get update
-          sudo apt-get install -y curl unzip
-          mkdir project
-          curl --fail --location --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            "https://github.com/${GITHUB_REPOSITORY}/archive/refs/heads/main.zip" \
-            -o source.zip
-          unzip -q source.zip -d project
-          SOURCE_DIR="$(find project -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          cp -a "$SOURCE_DIR"/. .
-          echo "Project downloaded successfully"
           ls -la
           test -f main.py
+          test -f jjarvis.py
+          test -f calculator.py
+          test -f buildozer.spec
+          echo "All MART JARVIS AI files found."
 
-      - name: Install system dependencies
+      - name: Install system requirements
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip \
             openjdk-17-jdk \
-            build-essential \
+            python3 python3-pip python3-venv \
             autoconf automake libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             cmake libffi-dev libssl-dev \
-            ccache libltdl-dev
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11.13'
+            build-essential ccache libltdl-dev
 
       - name: Install Buildozer
         run: |
-          python -m pip install --upgrade pip setuptools wheel
-          python -m pip install buildozer==1.6.0 Cython==0.29.37
+          python3 -m venv build-venv
+          source build-venv/bin/activate
+          pip install --upgrade pip setuptools wheel
+          pip install buildozer==1.6.0 Cython==0.29.37
 
-      - name: Create Buildozer configuration
+      - name: Prepare stable Android Build Tools
         run: |
-          cat > buildozer.spec <<'EOF'
-          [app]
-          title = MART JARVIS AI
-          package.name = martjarvisai
-          package.domain = org.martindustries
-          source.dir = .
-          source.include_exts = py,kv,png,jpg,json,atlas,mp3,wav,ttf
-          version = 1.0
-          requirements = python3==3.11.13,kivy,requests,plyer
-          orientation = portrait
-          fullscreen = 0
-          android.api = 35
-          android.minapi = 23
-          android.accept_sdk_license = True
-          android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS
-          p4a.branch = develop
+          source build-venv/bin/activate
 
-          [buildozer]
-          log_level = 2
-          warn_on_root = 1
-          EOF
+          python - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android
 
-      - name: Build Android APK
+          path = Path(android.__file__)
+          source = path.read_text()
+
+          old = "build_tools_versions.append(parse(version))"
+
+          new = (
+              'if not any(tag in version.lower() '
+              'for tag in ("rc", "beta", "alpha")):\n'
+              '                build_tools_versions.append(parse(version))'
+          )
+
+          if old not in source:
+              raise SystemExit(
+                  "Could not locate Buildozer build-tools selection code."
+              )
+
+          source = source.replace(old, new, 1)
+          path.write_text(source)
+
+          print("Stable Build Tools filter installed.")
+          PY
+
+      - name: Prepare project configuration
         run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("buildozer.spec")
+          lines = path.read_text().splitlines()
+
+          lines = [
+              line for line in lines
+              if not line.strip().startswith((
+                  "android.skip_update =",
+                  "android.build_tools_version ="
+              ))
+          ]
+
+          path.write_text("\n".join(lines) + "\n")
+          print("Using the committed MART JARVIS AI configuration.")
+          PY
+
+      - name: Build MART JARVIS AI APK
+        run: |
+          source build-venv/bin/activate
           buildozer -v android debug
 
-      - name: Upload APK
+      - name: Upload MART JARVIS AI APK
         uses: actions/upload-artifact@v4
         with:
           name: MART-JARVIS-AI-APK
           path: bin/*.apk
           if-no-files-found: error
-          retention-days: 14
+
