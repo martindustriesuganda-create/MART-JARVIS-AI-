@@ -11,94 +11,68 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
 
     steps:
-      - name: Download MART JARVIS AI files
+      - name: Checkout MART JARVIS AI
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check project files
-        run: |
-          ls -la
-          test -f main.py
-          test -f jjarvis.py
-          test -f calculator.py
-          test -f buildozer.spec
-          echo "All MART JARVIS AI files found."
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13.13'
 
-      - name: Install system requirements
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify build environment
+        run: |
+          python --version
+          java -version
+          git --version
+          test -f main.py
+          test -f buildozer.spec
+          echo "Project files verified."
+
+      - name: Install Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip \
-            openjdk-17-jdk \
-            python3 python3-pip python3-venv \
-            autoconf automake libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            autoconf automake autopoint gettext \
+            libtool pkg-config \
+            zlib1g-dev libncurses5-dev \
+            libncursesw5-dev libtinfo6 \
             cmake libffi-dev libssl-dev \
             build-essential ccache libltdl-dev
 
       - name: Install Buildozer
         run: |
-          python3 -m venv build-venv
-          source build-venv/bin/activate
-          pip install --upgrade pip setuptools wheel
-          pip install buildozer==1.6.0 Cython==0.29.37
-
-      - name: Prepare stable Android Build Tools
-        run: |
+          python -m venv build-venv
           source build-venv/bin/activate
 
-          python - <<'PY'
-          from pathlib import Path
-          import buildozer.targets.android as android
+          python -m pip install --upgrade pip setuptools wheel
+          pip install buildozer==1.6.0
+          pip install Cython==0.29.37
 
-          path = Path(android.__file__)
-          source = path.read_text()
-
-          old = "build_tools_versions.append(parse(version))"
-
-          new = (
-              'if not any(tag in version.lower() '
-              'for tag in ("rc", "beta", "alpha")):\n'
-              '                build_tools_versions.append(parse(version))'
-          )
-
-          if old not in source:
-              raise SystemExit(
-                  "Could not locate Buildozer build-tools selection code."
-              )
-
-          source = source.replace(old, new, 1)
-          path.write_text(source)
-
-          print("Stable Build Tools filter installed.")
-          PY
-
-      - name: Prepare project configuration
+      - name: Verify Python versions
         run: |
           python - <<'PY'
-          from pathlib import Path
-
-          path = Path("buildozer.spec")
-          lines = path.read_text().splitlines()
-
-          lines = [
-              line for line in lines
-              if not line.strip().startswith((
-                  "android.skip_update =",
-                  "android.build_tools_version ="
-              ))
-          ]
-
-          path.write_text("\n".join(lines) + "\n")
-          print("Using the committed MART JARVIS AI configuration.")
+          import sys
+          assert sys.version_info[:3] == (3, 13, 13), sys.version
+          print("Build Python version is correct.")
           PY
 
-      - name: Build MART JARVIS AI APK
+      - name: Build MART JARVIS AI
+        env:
+          PYTHONFORANDROID_PREREQUISITES_INSTALL_INTERACTIVE: '0'
         run: |
           source build-venv/bin/activate
           buildozer -v android debug
@@ -109,4 +83,5 @@ jobs:
           name: MART-JARVIS-AI-APK
           path: bin/*.apk
           if-no-files-found: error
+          retention-days: 14
 
