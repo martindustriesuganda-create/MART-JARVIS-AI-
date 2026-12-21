@@ -1,4 +1,5 @@
-name: MART JARVIS AI - Complete Android Builder
+
+name: MART JARVIS AI - Android APK Builder
 
 on:
   workflow_dispatch:
@@ -12,31 +13,25 @@ permissions:
 
 jobs:
   build:
-    name: Install Tools, Verify and Build APK
-    runs-on: ubuntu-24.04
+    name: Install, Verify and Build
+    runs-on: ubuntu-22.04
 
     steps:
-      # 1. GET THE EXACT COMMIT
       - name: Checkout MART JARVIS AI
-        uses: actions/checkout@v6
+        uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
           fetch-depth: 0
-          persist-credentials: false
 
-      # 2. PREPARE GIT
-      - name: Configure Git
+      - name: Check Git connectivity
         run: |
-          git config --global http.version HTTP/1.1
-          git config --global http.maxRequests 5
-          git config --global fetch.prune true
-          git config --global advice.detachedHead false
+          set -e
+          git --version
           git ls-remote https://github.com/kivy/python-for-android.git HEAD
 
-      # 3. INSTALL LINUX DEPENDENCIES
       - name: Install system dependencies
         run: |
           sudo apt-get update
+
           sudo apt-get install -y \
             openjdk-17-jdk \
             python3 \
@@ -55,36 +50,33 @@ jobs:
             zlib1g-dev \
             libncurses5-dev \
             libncursesw5-dev \
-            libtinfo5 \
+            libtinfo6 \
             cmake \
             libffi-dev \
             libssl-dev \
             libltdl-dev
 
-      # 4. INSTALL PYTHON
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
-      # 5. INSTALL BUILDOZER
-      - name: Install Buildozer and Cython
+      - name: Install Buildozer
         run: |
           python -m venv build-venv
           source build-venv/bin/activate
-          python -m pip install --upgrade pip setuptools wheel
+
+          pip install --upgrade pip setuptools wheel
           pip install buildozer==1.6.0
           pip install Cython==0.29.37
 
-      # 6. INSTALL ANDROID COMMAND LINE TOOLS
-      - name: Install Android SDK Command Line Tools
+      - name: Install Android Command Line Tools
         run: |
-          set -eux
+          set -e
 
           SDK="$HOME/.buildozer/android/platform/android-sdk"
 
           mkdir -p "$SDK/cmdline-tools"
-          mkdir -p "$SDK/tools/bin"
 
           wget -q \
             https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
@@ -95,6 +87,8 @@ jobs:
 
           mv sdk-temp/cmdline-tools "$SDK/cmdline-tools/latest"
 
+          mkdir -p "$SDK/tools/bin"
+
           ln -sfn \
             "$SDK/cmdline-tools/latest/bin/sdkmanager" \
             "$SDK/tools/bin/sdkmanager"
@@ -103,10 +97,9 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "ANDROIDSDK=$SDK" >> "$GITHUB_ENV"
 
-      # 7. INSTALL ANDROID PLATFORMS AND AIDL
-      - name: Install Android SDK, Build Tools and AIDL
+      - name: Install Android SDK and AIDL
         run: |
-          set -eux
+          set -e
 
           SDK="$HOME/.buildozer/android/platform/android-sdk"
 
@@ -120,48 +113,33 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;25.1.8937393"
 
-          # Verify AIDL
+          echo "Checking AIDL..."
+
           test -x "$SDK/build-tools/35.0.0/aidl"
 
           "$SDK/build-tools/35.0.0/aidl" --version
 
-          # Make the stable Build Tools available under
-          # the release-candidate directory Buildozer requests.
-          ln -sfn 35.0.0 "$SDK/build-tools/38.0.0rc2"
-
-          # Verify the compatibility path
-          test -x "$SDK/build-tools/38.0.0rc2/aidl"
-
-          echo "AIDL installation successful."
-
-          # Configure NDK
-          test -d "$SDK/ndk/25.1.8937393"
+          echo "AIDL INSTALLED SUCCESSFULLY"
 
           echo "ANDROID_NDK_HOME=$SDK/ndk/25.1.8937393" >> "$GITHUB_ENV"
           echo "ANDROIDNDK=$SDK/ndk/25.1.8937393" >> "$GITHUB_ENV"
 
-      # 8. VERIFY ALL ANDROID COMPONENTS
       - name: Verify Android installation
         run: |
-          set -eux
+          set -e
 
           SDK="$HOME/.buildozer/android/platform/android-sdk"
-
-          java -version
-          python --version
 
           test -d "$SDK/platforms/android-35"
           test -d "$SDK/build-tools/35.0.0"
           test -d "$SDK/ndk/25.1.8937393"
-
           test -x "$SDK/build-tools/35.0.0/aidl"
-          test -x "$SDK/build-tools/38.0.0rc2/aidl"
 
-          echo "ANDROID SDK CHECK PASSED"
-          echo "AIDL CHECK PASSED"
-          echo "ANDROID NDK CHECK PASSED"
+          echo "ANDROID SDK VERIFIED"
+          echo "ANDROID BUILD TOOLS VERIFIED"
+          echo "AIDL VERIFIED"
+          echo "ANDROID NDK VERIFIED"
 
-      # 9. CREATE BUILDOZER CONFIGURATION
       - name: Create Buildozer configuration
         run: |
           SDK="$HOME/.buildozer/android/platform/android-sdk"
@@ -188,6 +166,7 @@ jobs:
           android.api = 35
           android.minapi = 23
           android.ndk = 25b
+          android.build_tools_version = 35.0.0
 
           android.sdk_path = $SDK
           android.ndk_path = $SDK/ndk/25.1.8937393
@@ -203,25 +182,22 @@ jobs:
           warn_on_root = 1
           EOF
 
-      # 10. CHECK MAIN APPLICATION
       - name: Verify application files
         run: |
-          set -eux
+          set -e
 
           test -f main.py
           test -f jjarvis.py
 
-          echo "Main application files found."
+          echo "APPLICATION FILES VERIFIED"
 
-      # 11. BUILD APK
       - name: Build MART JARVIS AI APK
         run: |
           source build-venv/bin/activate
 
           buildozer -v android debug
 
-      # 12. UPLOAD APK
-      - name: Upload MART JARVIS AI
+      - name: Upload MART JARVIS AI APK
         uses: actions/upload-artifact@v6
         with:
           name: MART-JARVIS-AI-APK
